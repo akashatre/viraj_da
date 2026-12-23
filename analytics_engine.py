@@ -772,14 +772,21 @@ def build_month_comparison(
                 "Gross Profit (₹)": f"Profit ({curr_label})",
             }
         )
-        p_sub = pp[["Item ID", "Qty Sold", "Revenue (₹)", "Gross Profit (₹)"]].rename(
+        p_sub = pp[["Item ID", "Product Name", "Category", "Qty Sold", "Revenue (₹)", "Gross Profit (₹)"]].rename(
             columns={
+                "Product Name": "_prev_name",
+                "Category": "_prev_cat",
                 "Qty Sold": f"Qty ({prev_label})",
                 "Revenue (₹)": f"Sales ({prev_label})",
                 "Gross Profit (₹)": f"Profit ({prev_label})",
             }
         )
-        prod_cmp = pd.merge(c_sub, p_sub, on="Item ID", how="outer").fillna(0)
+        prod_cmp = pd.merge(c_sub, p_sub, on="Item ID", how="outer")
+        prod_cmp["Product Name"] = prod_cmp["Product Name"].fillna(prod_cmp["_prev_name"]).fillna("Unknown").astype(str)
+        prod_cmp["Category"] = prod_cmp["Category"].fillna(prod_cmp["_prev_cat"]).fillna("General").astype(str)
+        prod_cmp = prod_cmp.drop(columns=["_prev_name", "_prev_cat"])
+        num_cols = [c for c in prod_cmp.columns if c not in ("Item ID", "Product Name", "Category")]
+        prod_cmp[num_cols] = prod_cmp[num_cols].fillna(0)
         # Keep only products that had sales in at least one of the two months
         prod_cmp = prod_cmp[(prod_cmp[f"Sales ({curr_label})"] > 0) | (prod_cmp[f"Sales ({prev_label})"] > 0)].copy()
         prod_cmp["Sales Change (₹)"] = (prod_cmp[f"Sales ({curr_label})"] - prod_cmp[f"Sales ({prev_label})"]).round(2)
